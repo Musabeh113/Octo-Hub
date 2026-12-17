@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OctoHub — مركز الاتصالات الذكي</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #090d16;
+      --surface: #111827;
+      --surface-2: #1a2333;
+      --border: #263349;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #7c3aed;
+      --accent-hover: #6d28d9;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px 16px 60px;
+    }
+    .container { max-width: 1080px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      padding: 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      margin-bottom: 20px;
+    }
+    .title-area h1 { margin: 0; font-size: 1.5rem; display: flex; align-items: center; gap: 10px; }
+    .title-area p { margin: 6px 0 0; color: var(--muted); font-size: 0.92rem; }
+    .header-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn {
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      background: var(--accent);
+      transition: 0.15s ease;
+    }
+    .btn:hover { background: var(--accent-hover); }
+    .btn.secondary { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); }
+    .btn.secondary:hover { border-color: #475569; }
+    .btn.danger { background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.4); color: #fca5a5; }
+    .btn.danger:hover { background: rgba(239, 68, 68, 0.25); }
+    .btn.ok { background: rgba(16, 185, 129, 0.18); border: 1px solid rgba(16, 185, 129, 0.45); color: #6ee7b7; }
+    .btn.ok:hover { background: rgba(16, 185, 129, 0.28); }
+
+    .supabase-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 20px;
+      display: grid;
+      grid-template-columns: 1fr 1fr auto auto;
+      gap: 10px;
+      align-items: center;
+    }
+    @media (max-width: 780px) {
+      .supabase-bar { grid-template-columns: 1fr; }
+    }
+    input {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+    input:focus { outline: none; border-color: var(--accent); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .card.connected { border-color: rgba(16, 185, 129, 0.55); }
+    .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .provider-name { font-size: 1.1rem; font-weight: 700; margin: 0; }
+    .provider-sub { font-size: 0.83rem; color: var(--muted); margin-top: 4px; line-height: 1.45; }
+    .status-pill {
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.14);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .status-pill.on { background: rgba(16, 185, 129, 0.16); color: var(--ok); }
+    .card-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .card-actions .btn { flex: 1; text-align: center; }
+
+    dialog {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      width: min(500px, 94vw);
+    }
+    dialog::backdrop { background: rgba(0, 0, 0, 0.7); }
+    .tip-box {
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fde68a;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      line-height: 1.55;
+      margin-bottom: 14px;
+    }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
+    .modal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="title-area">
+        <h1>🐙 OctoHub — مركز الاتصالات</h1>
+        <p>اربط كل منصة بضغطة زر: تفتح الصفحة الرسمية + تقدر تفعّل الاتصال مباشرة أو تحفظ مفتاحك.</p>
+      </div>
+      <div class="header-actions">
+        <button class="btn secondary" id="addCustomBtn">+ إضافة منصة جديدة</button>
+        <button class="btn danger" id="resetAllBtn">فصل جميع الاتصالات</button>
+      </div>
+    </header>
+
+    <section class="supabase-bar">
+      <input id="sbUrlInput" type="text" placeholder="Supabase URL (https://xxxx.supabase.co)" />
+      <input id="sbKeyInput" type="password" placeholder="Supabase Anon Key" />
+      <button class="btn ok" id="saveSbBtn">ربط Supabase</button>
+      <button class="btn secondary" id="openSbBtn">فتح Supabase (دخول بـ GitHub)</button>
+    </section>
+
+    <section class="grid" id="providersGrid"></section>
+  </div>
+
+  <!-- نافذة إتمام الربط -->
+  <dialog id="connectModal">
+    <form method="dialog" id="connectForm">
+      <h3 id="modalTitle" style="margin-top:0;">ربط المنصة</h3>
+      <p id="modalHint" style="color:var(--muted); font-size:0.88rem; line-height:1.55; margin-bottom:10px;"></p>
+      <div id="modalTip" class="tip-box" style="display:none;"></div>
+
+      <div class="field">
+        <label>اسم الحساب / التسمية (اختياري)</label>
+        <input id="accountLabelInput" type="text" placeholder="مثال: حسابي الأساسي" />
+      </div>
+      <div class="field">
+        <label>مفتاح API أو رمز الوصول (اختياري — يُحفظ في متصفحك فقط)</label>
+        <input id="apiTokenInput" type="password" placeholder="اتركه فارغاً إذا سجلت دخول بالمتصفح فقط" />
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn secondary" id="reopenPageBtn">فتح الصفحة مرة أخرى</button>
+        <button type="button" class="btn secondary" id="altPageBtn" style="display:none;">فتح الرابط البديل</button>
+        <button type="button" class="btn ok" id="quickActivateBtn">تفعيل مباشرة (بدون مفتاح)</button>
+        <button type="submit" class="btn">حفظ بالمفتاح</button>
+        <button type="button" class="btn secondary" id="closeModalBtn">إغلاق</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- نافذة إضافة منصة جديدة -->
+  <dialog id="customModal">
+    <form method="dialog" id="customForm">
+      <h3 style="margin-top:0;">إضافة اتصال لمنصة جديدة</h3>
+      <div class="field">
+        <label>اسم المنصة</label>
+        <input id="customNameInput" type="text" required placeholder="مثال: Mistral AI أو HuggingFace" />
+      </div>
+      <div class="field">
+        <label>رابط صفحة الربط / المفاتيح الرسمية</label>
+        <input id="customUrlInput" type="url" required placeholder="https://..." />
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn secondary" id="closeCustomBtn">إلغاء</button>
+        <button type="submit" class="btn">إضافة إلى القائمة</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    const DEFAULT_PROVIDERS = [
+      {
+        id: "github",
+        name: "GitHub",
+        desc: "المستودعات وتثبيت GitHub App الرسمي",
+        url: "https://github.com/settings/installations",
+        altUrl: "https://github.com/settings/tokens",
+        altLabel: "فتح صفحة Tokens",
+        tip: "اختر تطبيق OctoHub وحدد المستودعات المسموح لها، ثم ارجع هنا واضغط (تفعيل مباشرة)."
+      },
+      {
+        id: "supabase",
+        name: "Supabase",
+        desc: "قاعدة البيانات والجداول والمصادقة",
+        url: "https://supabase.com/dashboard/sign-in",
+        altUrl: "https://supabase.com/dashboard/projects",
+        altLabel: "فتح المشاريع مباشرة",
+        tip: "في صفحة Supabase اضغط (Continue with GitHub) للدخول السريع بحسابك بدون إيميل وباسورد."
+      },
+      {
+        id: "gemini",
+        name: "Gemini (Google AI)",
+        desc: "Google AI Studio ومفاتيح Gemini",
+        url: "https://aistudio.google.com/apikey",
+        altUrl: "https://aistudio.google.com/",
+        altLabel: "فتح AI Studio الرئيسي",
+        tip: "إذا ظهرت رسالة (Failed to list imported projects)، تجاهلها واضغط زر (Create API key) في أعلى اليمين."
+      },
+      {
+        id: "chatgpt",
+        name: "ChatGPT (OpenAI)",
+        desc: "منصة OpenAI ومفاتيح نماذج GPT",
+        url: "https://platform.openai.com/api-keys",
+        altUrl: "https://chatgpt.com/",
+        altLabel: "فتح ChatGPT Web",
+        tip: "تقدر تسجل دخول في المنصة أو تنسخ API Key، ثم تضغط (تفعيل مباشرة) أو (حفظ بالمفتاح)."
+      },
+      {
+        id: "grok",
+        name: "Grok (xAI)",
+        desc: "منصة xAI ومفاتيح Grok",
+        url: "https://console.x.ai/",
+        altUrl: "https://grok.com/",
+        altLabel: "فتح Grok Web",
+        tip: "سجّل الدخول بحساب X أو البريد في xAI Console أو افتح واجهة Grok مباشرة."
+      },
+      {
+        id: "deepseek",
+        name: "DeepSeek",
+        desc: "منصة DeepSeek للمطورين والمحادثة",
+        url: "https://chat.deepseek.com/",
+        altUrl: "https://openrouter.ai/models?q=deepseek",
+        altLabel: "بديل غير محجوب (OpenRouter)",
+        tip: "إذا ظهر حجب من شبكة المؤسسة على موقع DeepSeek، استخدم زر (بديل غير محجوب عبر OpenRouter) لتشغيل نماذج DeepSeek."
+      },
+      {
+        id: "claude",
+        name: "Claude (Anthropic)",
+        desc: "منصة Anthropic Console ومفاتيح Claude",
+        url: "https://console.anthropic.com/settings/keys",
+        altUrl: "https://claude.ai/",
+        altLabel: "فتح Claude Web",
+        tip: "افتح صفحة المفاتيح أو واجهة Claude، ثم ارجع واضغط تفعيل الاتصال."
+      },
+      {
+        id: "openrouter",
+        name: "OpenRouter (بوابة موحدة)",
+        desc: "يشغّل DeepSeek وClaude وGPT وGrok بمفتاح واحد",
+        url: "https://openrouter.ai/keys",
+        altUrl: "https://openrouter.ai/models",
+        altLabel: "استعراض النماذج",
+        tip: "ممتاز لتجاوز حجب المواقع الفردية لأنه يجمع كل النماذج في بوابة واحدة."
+      }
+    ];
+
+    const STORAGE_KEY = "octohub_connections_v3";
+    const SB_CONFIG_KEY = "octohub_supabase_cfg_v3";
+
+    let state = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || {
+      providers: DEFAULT_PROVIDERS,
+      connected: {}
+    };
+
+    let activeProvider = null;
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function getSupabaseClient() {
+      const cfg = JSON.parse(localStorage.getItem(SB_CONFIG_KEY) || "null");
+      if (!cfg || !cfg.url || !cfg.key) return null;
+      return window.supabase.createClient(cfg.url, cfg.key);
+    }
+
+    async function syncConnectionToSupabase(providerId, info) {
+      const sb = getSupabaseClient();
+      if (!sb) return;
+      try {
+        await sb.from("connections").upsert({
+          provider: providerId,
+          label: info.label || providerId,
+          status: "connected",
+          updated_at: new Date().toISOString()
+        }, { onConflict: "provider" });
+      } catch (e) {
+        console.warn("Supabase sync skipped:", e);
+      }
+    }
+
+    function render() {
+      const grid = document.getElementById("providersGrid");
+      grid.innerHTML = "";
+
+      state.providers.forEach((p) => {
+        const conn = state.connected[p.id];
+        const card = document.createElement("div");
+        card.className = "card" + (conn ? " connected" : "");
+
+        card.innerHTML = `
+          <div class="card-top">
+            <div>
+              <div class="provider-name">${p.name}</div>
+              <div class="provider-sub">${conn ? ("مرتبط: " + (conn.label || "مفعّل") + (conn.token ? " • بمفتاح API" : " • ربط مباشر")) : p.desc}</div>
+            </div>
+            <span class="status-pill ${conn ? "on" : ""}">${conn ? "متصل" : "غير متصل"}</span>
+          </div>
+          <div class="card-actions">
+            <button class="btn ${conn ? "secondary" : ""}" data-action="connect" data-id="${p.id}">
+              ${conn ? "إدارة / فتح" : "Add / Connect"}
+            </button>
+            ${conn ? `<button class="btn danger" data-action="disconnect" data-id="${p.id}">فصل</button>` : ""}
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    async function finalizeConnection(tokenValue) {
+      if (!activeProvider) return;
+      const label = document.getElementById("accountLabelInput").value.trim();
+      state.connected[activeProvider.id] = {
+        label: label || activeProvider.name,
+        token: tokenValue || "",
+        connectedAt: new Date().toISOString()
+      };
+      saveState();
+      await syncConnectionToSupabase(activeProvider.id, state.connected[activeProvider.id]);
+      document.getElementById("connectModal").close();
+      render();
+    }
+
+    document.getElementById("providersGrid").addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      const id = btn.dataset.id;
+      const action = btn.dataset.action;
+      const provider = state.providers.find((x) => x.id === id);
+      if (!provider) return;
+
+      if (action === "disconnect") {
+        delete state.connected[id];
+        saveState();
+        render();
+        return;
+      }
+
+      if (action === "connect") {
+        activeProvider = provider;
+        window.open(provider.url, "_blank", "noopener,noreferrer");
+
+        const existing = state.connected[id] || {};
+        document.getElementById("modalTitle").textContent = "ربط " + provider.name;
+        document.getElementById("modalHint").textContent =
+          "تم فتح الصفحة الرسمية لـ " + provider.name + " في تبويب جديد. بعد إتمام الدخول أو نسخ المفتاح، اختر طريقة التفعيل أدناه:";
+
+        const tipEl = document.getElementById("modalTip");
+        if (provider.tip) {
+          tipEl.textContent = "💡 ملاحظة: " + provider.tip;
+          tipEl.style.display = "block";
+        } else {
+          tipEl.style.display = "none";
+        }
+
+        const altBtn = document.getElementById("altPageBtn");
+        if (provider.altUrl) {
+          altBtn.textContent = provider.altLabel || "فتح الرابط البديل";
+          altBtn.style.display = "inline-block";
+        } else {
+          altBtn.style.display = "none";
+        }
+
+        document.getElementById("accountLabelInput").value = existing.label || "";
+        document.getElementById("apiTokenInput").value = existing.token || "";
+        document.getElementById("connectModal").showModal();
+      }
+    });
+
+    document.getElementById("reopenPageBtn").addEventListener("click", () => {
+      if (activeProvider) {
+        window.open(activeProvider.url, "_blank", "noopener,noreferrer");
+      }
+    });
+
+    document.getElementById("altPageBtn").addEventListener("click", () => {
+      if (activeProvider && activeProvider.altUrl) {
+        window.open(activeProvider.altUrl, "_blank", "noopener,noreferrer");
+      }
+    });
+
+    document.getElementById("quickActivateBtn").addEventListener("click", async () => {
+      await finalizeConnection("");
+    });
+
+    document.getElementById("connectForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const token = document.getElementById("apiTokenInput").value.trim();
+      await finalizeConnection(token);
+    });
+
+    document.getElementById("closeModalBtn").addEventListener("click", () => {
+      document.getElementById("connectModal").close();
+    });
+
+    document.getElementById("resetAllBtn").addEventListener("click", () => {
+      state.connected = {};
+      saveState();
+      render();
+    });
+
+    document.getElementById("addCustomBtn").addEventListener("click", () => {
+      document.getElementById("customForm").reset();
+      document.getElementById("customModal").showModal();
+    });
+
+    document.getElementById("closeCustomBtn").addEventListener("click", () => {
+      document.getElementById("customModal").close();
+    });
+
+    document.getElementById("customForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = document.getElementById("customNameInput").value.trim();
+      const url = document.getElementById("customUrlInput").value.trim();
+      if (!name || !url) return;
+      const id = "custom_" + Date.now();
+      state.providers.push({ id, name, desc: "اتصال مخصص", url });
+      saveState();
+      document.getElementById("customModal").close();
+      render();
+    });
+
+    const savedSb = JSON.parse(localStorage.getItem(SB_CONFIG_KEY) || "null");
+    if (savedSb) {
+      document.getElementById("sbUrlInput").value = savedSb.url || "";
+      document.getElementById("sbKeyInput").value = savedSb.key || "";
+    }
+
+    document.getElementById("saveSbBtn").addEventListener("click", () => {
+      const url = document.getElementById("sbUrlInput").value.trim();
+      const key = document.getElementById("sbKeyInput").value.trim();
+      localStorage.setItem(SB_CONFIG_KEY, JSON.stringify({ url, key }));
+      alert("تم حفظ بيانات Supabase بنجاح.");
+    });
+
+    document.getElementById("openSbBtn").addEventListener("click", () => {
+      window.open("https://supabase.com/dashboard/sign-in", "_blank", "noopener,noreferrer");
+    });
+
+    render();
+  </script>
+</body>
+</html>
