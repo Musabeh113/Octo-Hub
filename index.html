@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OctoHub — تسجيل الدخول عبر GitHub</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --card: #131a26;
+      --border: #253248;
+      --text: #e6edf3;
+      --muted: #9aa7b8;
+      --accent: #7c3aed;
+      --accent-hover: #6d28d9;
+      --ok: #10b981;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      display: grid;
+      place-items: center;
+      padding: 20px;
+    }
+    .card {
+      width: 100%;
+      max-width: 520px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    h1 { margin: 0 0 8px; font-size: 1.4rem; }
+    p { margin: 0 0 18px; color: var(--muted); line-height: 1.6; font-size: 0.95rem; }
+    .btn {
+      width: 100%;
+      border: 0;
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      background: var(--accent);
+      transition: background 0.2s ease;
+    }
+    .btn:hover { background: var(--accent-hover); }
+    .btn.secondary {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+      margin-top: 10px;
+    }
+    .status-box {
+      margin-top: 18px;
+      padding: 14px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      font-size: 0.9rem;
+      line-height: 1.6;
+      white-space: pre-wrap;
+    }
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--ok);
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div id="badge" class="badge">جاهز للربط الرسمي</div>
+    <h1>OctoHub</h1>
+    <p>سجّل دخولك عبر حساب GitHub الرسمي للموافقة على الصلاحيات واختيار المستودعات بأمان دون إدخال كلمات مرور داخل المتصفح.</p>
+
+    <button id="githubLoginBtn" class="btn" type="button">
+      تسجيل الدخول عبر GitHub
+    </button>
+
+    <button id="logoutBtn" class="btn secondary" type="button" style="display: none;">
+      تسجيل الخروج
+    </button>
+
+    <div id="statusBox" class="status-box">الحالة: لم يتم تسجيل الدخول بعد.</div>
+  </main>
+
+  <script>
+    const SUPABASE_URL = "https://YOUR_SUPABASE_URL.supabase.co";
+    const SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY";
+    const REDIRECT_URL = "https://musabeh113.github.io/Octo-Hub1/";
+
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const githubLoginBtn = document.getElementById("githubLoginBtn");
+    const logoutBtn = document.getElementById("logoutBtn");
+    const statusBox = document.getElementById("statusBox");
+    const badge = document.getElementById("badge");
+
+    function renderSession(session) {
+      if (session && session.user) {
+        const user = session.user;
+        const ghUser = user.user_metadata?.user_name || user.user_metadata?.preferred_username || user.email || "مستخدم GitHub";
+        badge.textContent = "متصل عبر GitHub";
+        githubLoginBtn.style.display = "none";
+        logoutBtn.style.display = "block";
+        statusBox.textContent =
+          "تم تسجيل الدخول بنجاح عبر GitHub OAuth.\n" +
+          "الحساب: @" + ghUser + "\n" +
+          "معرّف المستخدم في Supabase: " + user.id;
+      } else {
+        badge.textContent = "غير متصل";
+        githubLoginBtn.style.display = "block";
+        logoutBtn.style.display = "none";
+        statusBox.textContent = "الحالة: بانتظار تسجيل الدخول عبر GitHub.";
+      }
+    }
+
+    githubLoginBtn.addEventListener("click", async () => {
+      statusBox.textContent = "جاري التحويل إلى صفحة GitHub الرسمية...";
+      const { error } = await supabaseClient.auth.signInWithOAuth({
+        provider: "github",
+        options: {
+          redirectTo: REDIRECT_URL
+        }
+      });
+
+      if (error) {
+        statusBox.textContent = "تعذر بدء تسجيل الدخول عبر GitHub: " + error.message;
+      }
+    });
+
+    logoutBtn.addEventListener("click", async () => {
+      const { error } = await supabaseClient.auth.signOut();
+      if (error) {
+        statusBox.textContent = "حدث خطأ أثناء تسجيل الخروج: " + error.message;
+      }
+    });
+
+    (async () => {
+      const { data, error } = await supabaseClient.auth.getSession();
+      if (!error) {
+        renderSession(data.session);
+      }
+    })();
+
+    supabaseClient.auth.onAuthStateChange((_event, session) => {
+      renderSession(session);
+    });
+  </script>
+</body>
+</html>
